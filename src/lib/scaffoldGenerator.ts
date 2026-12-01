@@ -1,0 +1,71 @@
+export interface GoProjectFile {
+  path: string;
+  layer: 'Entry & CLI' | 'Core & Security' | 'Data & Services' | 'TUI & Games' | 'Build & Config';
+  summary: string;
+  language: 'go' | 'makefile' | 'gomod';
+  content: string;
+}
+
+export function generateBashBootstrapScript(files: GoProjectFile[]): string {
+  const lines: string[] = [
+    '#!/usr/bin/env bash',
+    'set -euo pipefail',
+    '',
+    '# TermCade Bootstrap Script for Linux, macOS, and Termux',
+    '# Generated for github.com/princekrvert/termcade',
+    '',
+    'ROOT_DIR="termcade"',
+    'mkdir -p "$ROOT_DIR"',
+    'cd "$ROOT_DIR"',
+    '',
+  ];
+
+  for (const file of files) {
+    const dir = file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : '';
+    if (dir) {
+      lines.push(`mkdir -p "${dir}"`);
+    }
+    lines.push(`cat << 'TERMCADE_EOF' > "${file.path}"`);
+    lines.push(file.content);
+    lines.push('TERMCADE_EOF');
+    lines.push('');
+  }
+
+  lines.push('echo "Installing Go dependencies..."');
+  lines.push('go mod tidy');
+  lines.push('echo ""');
+  lines.push('echo "TermCade is ready! Run:"');
+  lines.push('echo "  cd termcade && go run ./cmd/termcade"');
+
+  return lines.join('\n');
+}
+
+export function generatePowerShellBootstrapScript(files: GoProjectFile[]): string {
+  const lines: string[] = [
+    '# TermCade Bootstrap Script for Windows PowerShell',
+    '# Generated for github.com/princekrvert/termcade',
+    '$ErrorActionPreference = "Stop"',
+    '',
+    'New-Item -ItemType Directory -Force -Path "termcade" | Out-Null',
+    'Set-Location "termcade"',
+    '',
+  ];
+
+  for (const file of files) {
+    const winPath = file.path.replace(/\//g, '\\');
+    const dir = file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')).replace(/\//g, '\\') : '';
+    if (dir) {
+      lines.push(`New-Item -ItemType Directory -Force -Path "${dir}" | Out-Null`);
+    }
+    lines.push(`@'`);
+    lines.push(file.content);
+    lines.push(`'@ | Set-Content -Encoding UTF8 -Path "${winPath}"`);
+    lines.push('');
+  }
+
+  lines.push('Write-Host "Installing Go dependencies..."');
+  lines.push('go mod tidy');
+  lines.push('Write-Host "TermCade is ready! Run: cd termcade; go run ./cmd/termcade"');
+
+  return lines.join('\n');
+}

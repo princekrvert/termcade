@@ -1,0 +1,6 @@
+{
+  "name": "TermCade — Go Terminal Arcade Studio",
+  "description": "Interactive Bubble Tea terminal arcade preview and complete Go + Cobra + Lipgloss + SQLite codebase for github.com/princekrvert/termcade.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
