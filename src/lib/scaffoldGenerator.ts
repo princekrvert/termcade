@@ -1,8 +1,8 @@
 export interface GoProjectFile {
   path: string;
-  layer: 'Entry & CLI' | 'Core & Security' | 'Data & Services' | 'TUI & Games' | 'Build & Config';
+  layer: 'Documentation' | 'Entry & CLI' | 'Core & Security' | 'Data & Services' | 'TUI & Games' | 'Build & Config';
   summary: string;
-  language: 'go' | 'makefile' | 'gomod';
+  language: 'go' | 'makefile' | 'gomod' | 'markdown';
   content: string;
 }
 

@@ -28,7 +28,11 @@ export interface PokemonBattleState {
   streak: number;
   capturedCount: number;
   score: number;
+  xp: number;
+  xpToNext: number;
   orbsRemaining: number;
+  lastDamageDealt: number | null;
+  lastDamageTaken: number | null;
   logs: string[];
   lastEffect: 'NONE' | 'HIT' | 'SUPER' | 'HEAL' | 'CAPTURE' | 'KO';
 }
@@ -214,7 +218,11 @@ export function createInitialPokemonState(): PokemonBattleState {
     streak: 0,
     capturedCount: 0,
     score: 0,
+    xp: 0,
+    xpToNext: 100,
     orbsRemaining: 4,
+    lastDamageDealt: null,
+    lastDamageTaken: null,
     logs: ['Choose your starter companion to enter the Tall Grass terminal arena.'],
     lastEffect: 'NONE',
   };
@@ -234,7 +242,11 @@ export function selectStarter(
     streak: 0,
     capturedCount: 0,
     score: 0,
+    xp: 0,
+    xpToNext: 100,
     orbsRemaining: 4,
+    lastDamageDealt: null,
+    lastDamageTaken: null,
     logs: [
       `Go, ${player.name} (Lv.${player.level} ${player.type})!`,
       `Wild ${enemy.name} (Lv.${enemy.level} ${enemy.type}) appeared!`,
@@ -249,7 +261,6 @@ export function nextWildEncounter(
 ): PokemonBattleState {
   if (!state.player) return createInitialPokemonState();
   const enemy = spawnWildCreature(state.streak, rng);
-  // Restore 35% HP between battles and level up player
   const nextLevel = state.player.level + 1;
   const nextMaxHp = state.player.maxHp + 6;
   const healedHp = Math.min(nextMaxHp, state.player.hp + Math.round(nextMaxHp * 0.35));
@@ -266,6 +277,10 @@ export function nextWildEncounter(
     phase: 'BATTLE',
     player,
     enemy,
+    xp: Math.max(0, state.xp - state.xpToNext),
+    xpToNext: state.xpToNext + 25,
+    lastDamageDealt: null,
+    lastDamageTaken: null,
     logs: [
       `${player.name} leveled up to Lv.${player.level} and recovered to ${player.hp}/${player.maxHp} HP.`,
       `Wild ${enemy.name} (Lv.${enemy.level} ${enemy.type}) stepped into the path!`,
@@ -289,6 +304,7 @@ export function executePlayerTurn(
   let player = { ...state.player };
   let enemy = { ...state.enemy };
   let orbsRemaining = state.orbsRemaining;
+  let lastDamageDealt: number | null = null;
   const logs: string[] = [];
   let lastEffect: PokemonBattleState['lastEffect'] = 'HIT';
 
@@ -300,7 +316,13 @@ export function executePlayerTurn(
   } else if (move.kind === 'CAPTURE') {
     if (orbsRemaining <= 0) {
       logs.push('No Capture Orbs left! Choose an attack or heal.');
-      return { ...state, logs: [...state.logs.slice(-3), ...logs], lastEffect: 'NONE' };
+      return {
+        ...state,
+        lastDamageDealt: null,
+        lastDamageTaken: null,
+        logs: [...state.logs.slice(-3), ...logs],
+        lastEffect: 'NONE',
+      };
     }
     orbsRemaining -= 1;
     const hpRatio = enemy.hp / enemy.maxHp;
@@ -316,7 +338,10 @@ export function executePlayerTurn(
         streak: state.streak + 1,
         capturedCount: state.capturedCount + 1,
         score: state.score + bonus,
+        xp: state.xpToNext,
         orbsRemaining,
+        lastDamageDealt: null,
+        lastDamageTaken: null,
         logs,
         lastEffect: 'CAPTURE',
       };
@@ -324,6 +349,7 @@ export function executePlayerTurn(
     logs.push(`Oh no! ${enemy.name} broke free from the Orb!`);
   } else {
     const { damage, multiplier } = calculateDamage(player, enemy, move, rng);
+    lastDamageDealt = damage;
     enemy.hp = Math.max(0, enemy.hp - damage);
     const effText =
       multiplier > 1
@@ -344,7 +370,10 @@ export function executePlayerTurn(
         enemy,
         streak: state.streak + 1,
         score: state.score + reward,
+        xp: state.xpToNext,
         orbsRemaining,
+        lastDamageDealt,
+        lastDamageTaken: null,
         logs,
         lastEffect: 'KO',
       };
@@ -372,6 +401,8 @@ export function executePlayerTurn(
       player,
       enemy,
       orbsRemaining,
+      lastDamageDealt,
+      lastDamageTaken: counter.damage,
       logs,
       lastEffect: 'KO',
     };
@@ -381,7 +412,10 @@ export function executePlayerTurn(
     ...state,
     player,
     enemy,
+    xp: Math.min(state.xpToNext - 10, state.xp + 25),
     orbsRemaining,
+    lastDamageDealt,
+    lastDamageTaken: counter.damage,
     logs,
     lastEffect,
   };

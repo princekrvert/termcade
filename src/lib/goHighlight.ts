@@ -36,11 +36,34 @@ const GO_KEYWORDS = new Set([
   'byte',
 ]);
 
-export function tokenizeGoLine(line: string, language: 'go' | 'makefile' | 'gomod'): HighlightToken[] {
+export function tokenizeGoLine(
+  line: string,
+  language: 'go' | 'makefile' | 'gomod' | 'markdown',
+): HighlightToken[] {
   if (!line) return [{ text: ' ', className: 'text-[#E2E8F0]' }];
 
-  // Comment line
   const trimmed = line.trimStart();
+
+  if (language === 'markdown') {
+    if (trimmed.startsWith('#')) {
+      return [{ text: line, className: 'text-[#5EEAD4] font-semibold' }];
+    }
+    if (trimmed.startsWith('```')) {
+      return [{ text: line, className: 'text-[#94A3B8]' }];
+    }
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      return [{ text: line, className: 'text-[#93C5FD]' }];
+    }
+    if (trimmed.startsWith('>')) {
+      return [{ text: line, className: 'text-[#FCD34D] italic' }];
+    }
+    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+      return [{ text: line, className: 'text-[#E2E8F0]' }];
+    }
+    return [{ text: line, className: 'text-[#CBD5E1]' }];
+  }
+
+  // Comment line
   if (
     (language === 'go' && trimmed.startsWith('//')) ||
     (language !== 'go' && trimmed.startsWith('#'))

@@ -83,6 +83,65 @@ export function createInitialSnakeState(
   };
 }
 
+export function resizeSnakeBoard(
+  state: SnakeGameState,
+  nextWidth: number,
+  nextHeight: number,
+  rng: () => number = Math.random,
+): SnakeGameState {
+  const width = Math.max(10, Math.round(nextWidth));
+  const height = Math.max(8, Math.round(nextHeight));
+  if (width === state.width && height === state.height) {
+    return state;
+  }
+
+  // Clamp snake coordinates safely inside the new board bounds without self-overlap
+  const seen = new Set<string>();
+  const clampedSnake: Point[] = [];
+  for (const seg of state.snake) {
+    const clamped = {
+      x: Math.max(0, Math.min(width - 1, seg.x)),
+      y: Math.max(0, Math.min(height - 1, seg.y)),
+    };
+    const key = `${clamped.x},${clamped.y}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      clampedSnake.push(clamped);
+    }
+  }
+
+  const snake =
+    clampedSnake.length >= 2
+      ? clampedSnake
+      : [
+          { x: Math.floor(width / 3), y: Math.floor(height / 2) },
+          { x: Math.max(0, Math.floor(width / 3) - 1), y: Math.floor(height / 2) },
+        ];
+
+  const foodOutOfBounds =
+    state.food.x >= width ||
+    state.food.y >= height ||
+    snake.some((s) => s.x === state.food.x && s.y === state.food.y);
+  const food = foodOutOfBounds ? spawnFreePoint(width, height, snake, rng) : state.food;
+
+  const bonusFood =
+    state.bonusFood &&
+    state.bonusFood.x < width &&
+    state.bonusFood.y < height &&
+    !snake.some((s) => s.x === state.bonusFood!.x && s.y === state.bonusFood!.y)
+      ? state.bonusFood
+      : null;
+
+  return {
+    ...state,
+    width,
+    height,
+    snake,
+    food,
+    bonusFood,
+  };
+}
+
 export function queueSnakeDirection(state: SnakeGameState, next: Direction): SnakeGameState {
   if (state.status !== 'PLAYING') return state;
   if (isOppositeDirection(state.direction, next) || state.direction === next) {
