@@ -12,6 +12,7 @@ import {
   createInitialSnakeState,
   getTickIntervalMs,
   queueSnakeDirection,
+  resizeSnakeBoard,
   stepSnake,
   type Direction,
   type SnakeGameState,
@@ -20,21 +21,36 @@ import { soundEngine } from '../lib/sound';
 
 interface SnakeTerminalGameProps {
   initialWallWrap?: boolean;
+  boardWidth: number;
+  boardHeight: number;
+  termCols: number;
+  termRows: number;
+  isTooSmall?: boolean;
   onSaveScore: (score: number, detail: string) => void;
   onExitToShell: () => void;
 }
 
 export function SnakeTerminalGame({
   initialWallWrap = false,
+  boardWidth,
+  boardHeight,
+  termCols,
+  termRows,
+  isTooSmall = false,
   onSaveScore,
   onExitToShell,
 }: SnakeTerminalGameProps) {
   const [state, setState] = useState<SnakeGameState>(() =>
-    createInitialSnakeState(22, 13, initialWallWrap),
+    createInitialSnakeState(boardWidth, boardHeight, initialWallWrap),
   );
   const savedForRunRef = useRef(false);
   const onSaveScoreRef = useRef(onSaveScore);
   onSaveScoreRef.current = onSaveScore;
+
+  // Dynamically adapt Snake board dimensions when terminal resizes (mirrors tea.WindowSizeMsg)
+  useEffect(() => {
+    setState((prev) => resizeSnakeBoard(prev, boardWidth, boardHeight));
+  }, [boardWidth, boardHeight]);
 
   // Sync body state attribute for testability
   useEffect(() => {
@@ -50,15 +66,15 @@ export function SnakeTerminalGame({
     };
   }, [state.status]);
 
-  // Game tick loop
+  // Game tick loop (pauses automatically if terminal shrinks below minimum guard)
   useEffect(() => {
-    if (state.status !== 'PLAYING') return;
+    if (state.status !== 'PLAYING' || isTooSmall) return;
     const interval = getTickIntervalMs(state.level);
     const id = window.setInterval(() => {
       setState((prev) => stepSnake(prev));
     }, interval);
     return () => window.clearInterval(id);
-  }, [state.status, state.level]);
+  }, [state.status, state.level, isTooSmall]);
 
   // Sound FX + automatic score persistence on game over
   useEffect(() => {
@@ -85,7 +101,7 @@ export function SnakeTerminalGame({
   const handleRestart = (nextWrap = state.wallWrap) => {
     savedForRunRef.current = false;
     soundEngine.click();
-    setState(createInitialSnakeState(22, 13, nextWrap));
+    setState(createInitialSnakeState(boardWidth, boardHeight, nextWrap));
   };
 
   const handleTogglePause = () => {
@@ -131,7 +147,7 @@ export function SnakeTerminalGame({
         });
       } else if (key === 'r') {
         savedForRunRef.current = false;
-        setState((prev) => createInitialSnakeState(22, 13, prev.wallWrap));
+        setState((prev) => createInitialSnakeState(boardWidth, boardHeight, prev.wallWrap));
       } else if (key === 'escape') {
         onExitToShell();
       }
@@ -139,28 +155,46 @@ export function SnakeTerminalGame({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onExitToShell]);
+  }, [boardWidth, boardHeight, onExitToShell]);
+
+  if (isTooSmall) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-6 font-mono text-center">
+        <div className="border border-[#334155] rounded-lg bg-[#0B0E14] px-5 py-4 space-y-2 max-w-xs">
+          <div className="text-sm font-bold text-[#FBBF24]">Terminal Window Too Small</div>
+          <p className="text-xs text-[#CBD5E1] tabular-nums">
+            Current: {termCols}×{termRows} · Minimum: 42×18
+          </p>
+          <p className="text-[11px] text-[#94A3B8]">
+            Widen the window or switch to Termux / Desktop preset.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const snakeLookup = new Map<string, number>();
   state.snake.forEach((seg, idx) => snakeLookup.set(`${seg.x},${seg.y}`, idx));
 
+  const compactCell = termCols < 64;
+
   return (
-    <div className="space-y-4 font-mono text-xs sm:text-sm text-[#E2E8F0]">
+    <div className="space-y-3.5 font-mono text-xs sm:text-sm text-[#E2E8F0]">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#262C38]">
-        <div className="flex items-center gap-4 tabular-nums">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4 tabular-nums">
           <span className="font-bold text-[#34D399]">SNAKE</span>
+          <span className="text-[#94A3B8]" data-testid="snake-grid-size">
+            Grid {state.width}×{state.height}
+          </span>
           <span>
             Score: <strong className="text-white" data-testid="snake-score">{state.score}</strong>
           </span>
           <span>
-            Level: <strong className="text-[#FBBF24]">{state.level}</strong>
-          </span>
-          <span>
-            Apples: <strong className="text-white">{state.applesEaten}</strong>
+            Lv.<strong className="text-[#FBBF24]">{state.level}</strong>
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => handleRestart(!state.wallWrap)}
@@ -197,16 +231,16 @@ export function SnakeTerminalGame({
         </div>
       </div>
 
-      {/* Lipgloss Double-Border Terminal Board */}
+      {/* Lipgloss Double-Border Adaptive Terminal Board */}
       <div className="relative flex justify-center">
         <div
           data-testid="snake-board"
-          className="p-2 sm:p-2.5 rounded-lg border-2 border-[#10B981]/80 bg-[#0B0E14] select-none max-w-full"
+          className="p-2 rounded-lg border-2 border-[#10B981]/80 bg-[#0B0E14] select-none max-w-full overflow-hidden"
         >
           <div
             className="grid gap-0 leading-none"
             style={{
-              gridTemplateColumns: `repeat(${state.width}, minmax(12px, 20px))`,
+              gridTemplateColumns: `repeat(${state.width}, ${compactCell ? '14px' : '18px'})`,
             }}
           >
             {Array.from({ length: state.height }).map((_, y) =>
@@ -239,7 +273,7 @@ export function SnakeTerminalGame({
                 return (
                   <span
                     key={key}
-                    className={`h-4 sm:h-5 flex items-center justify-center text-[10px] sm:text-[13px] ${colorClass}`}
+                    className={`${compactCell ? 'h-4 text-[10px]' : 'h-5 text-[12px]'} flex items-center justify-center ${colorClass}`}
                   >
                     {glyph}
                   </span>
@@ -295,7 +329,7 @@ export function SnakeTerminalGame({
 
       {/* Termux / Touch D-Pad + Control Footer */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-[#262C38]">
-        <div className="text-xs text-[#94A3B8]">
+        <div className="text-[11px] text-[#94A3B8]">
           WASD / Arrows / HJKL Move · P Pause · R Restart · Esc Shell
         </div>
 
