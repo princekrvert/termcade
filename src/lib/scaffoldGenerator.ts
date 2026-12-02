@@ -13,10 +13,13 @@ export function generateBashBootstrapScript(files: GoProjectFile[]): string {
     '',
     '# TermCade Bootstrap Script for Linux, macOS, and Termux',
     '# Generated for github.com/princekrvert/termcade',
+    '# Smart directory guard: writes into current folder if already named "termcade",',
+    '# preventing a nested termcade/termcade folder.',
     '',
-    'ROOT_DIR="termcade"',
-    'mkdir -p "$ROOT_DIR"',
-    'cd "$ROOT_DIR"',
+    'if [ "$(basename "$PWD")" != "termcade" ] && [ ! -d ".git" ]; then',
+    '  mkdir -p "termcade"',
+    '  cd "termcade"',
+    'fi',
     '',
   ];
 
@@ -35,7 +38,7 @@ export function generateBashBootstrapScript(files: GoProjectFile[]): string {
   lines.push('go mod tidy');
   lines.push('echo ""');
   lines.push('echo "TermCade is ready! Run:"');
-  lines.push('echo "  cd termcade && go run ./cmd/termcade"');
+  lines.push('echo "  go run ./cmd/termcade"');
 
   return lines.join('\n');
 }
@@ -46,8 +49,10 @@ export function generatePowerShellBootstrapScript(files: GoProjectFile[]): strin
     '# Generated for github.com/princekrvert/termcade',
     '$ErrorActionPreference = "Stop"',
     '',
-    'New-Item -ItemType Directory -Force -Path "termcade" | Out-Null',
-    'Set-Location "termcade"',
+    'if ((Split-Path -Leaf (Get-Location)) -ne "termcade" -and -not (Test-Path ".git")) {',
+    '  New-Item -ItemType Directory -Force -Path "termcade" | Out-Null',
+    '  Set-Location "termcade"',
+    '}',
     '',
   ];
 
@@ -65,7 +70,7 @@ export function generatePowerShellBootstrapScript(files: GoProjectFile[]): strin
 
   lines.push('Write-Host "Installing Go dependencies..."');
   lines.push('go mod tidy');
-  lines.push('Write-Host "TermCade is ready! Run: cd termcade; go run ./cmd/termcade"');
+  lines.push('Write-Host "TermCade is ready! Run: go run ./cmd/termcade"');
 
   return lines.join('\n');
 }
